@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: 123
       POSTGRES_DB: postgres
     ports:
-      - "5433:5433"
+      - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     networks:
@@ -23,7 +23,7 @@ services:
   backend:
     build: .
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5433/postgres
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/postgres
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: 123
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
