@@ -1,4 +1,4 @@
-version: '3.8'
+version: "3.9"
 
 services:
   db:
@@ -11,27 +11,23 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d
     networks:
       - webnet
-    restart: always
+    restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
-      retries: 5
+      retries: 10
       timeout: 5s
 
-  backend:
+  backend-main:
     build: .
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/postgres
-      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_USERNAME: app_rw
       SPRING_DATASOURCE_PASSWORD: 123
-      SPRING_JPA_HIBERNATE_DDL_AUTO: update
-      SPRING_JPA_SHOW_SQL: "true"
-      SPRING_JPA_PROPERTIES_HIBERNATE_DIALECT: org.hibernate.dialect.PostgreSQLDialect
-      SPRING_MVC_PATHMATCH_MATCHING_STRATEGY: ant_path_matcher
       SERVER_PORT: 8080
-      SERVER_ADDRESS: 0.0.0.0
     ports:
       - "8080:8080"
     depends_on:
@@ -39,7 +35,35 @@ services:
         condition: service_healthy
     networks:
       - webnet
-    restart: always
+    restart: unless-stopped
+
+  backend-ro1:
+    build: .
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/postgres
+      SPRING_DATASOURCE_USERNAME: app_ro
+      SPRING_DATASOURCE_PASSWORD: 123
+      SERVER_PORT: 8080
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - webnet
+    restart: unless-stopped
+
+  backend-ro2:
+    build: .
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/postgres
+      SPRING_DATASOURCE_USERNAME: app_ro
+      SPRING_DATASOURCE_PASSWORD: 123
+      SERVER_PORT: 8080
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - webnet
+    restart: unless-stopped
 
   pgadmin:
     image: dpage/pgadmin4:8.10
@@ -47,11 +71,14 @@ services:
       PGADMIN_DEFAULT_EMAIL: admin@admin.com
       PGADMIN_DEFAULT_PASSWORD: admin
       PGADMIN_LISTEN_PORT: 80
+    ports:
+      - "5050:80"
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     networks:
       - webnet
-    restart: always
+    restart: unless-stopped
 
   nginx:
     image: nginx:latest
@@ -61,14 +88,19 @@ services:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./nginx/html:/usr/share/nginx/html:ro
     depends_on:
-      - backend
-      - pgadmin
+      backend-main:
+        condition: service_started
+      backend-ro1:
+        condition: service_started
+      backend-ro2:
+        condition: service_started
     networks:
       - webnet
-    restart: always
+    restart: unless-stopped
 
 volumes:
   pgdata:
 
 networks:
   webnet:
+    driver: bridge
